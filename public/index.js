@@ -8,6 +8,7 @@ const el = (t, a = {}, ...k) => {
   for (const [x, v] of Object.entries(a)) {
     if (x === "class") n.className = v;
     else if (x.startsWith("on")) n.addEventListener(x.slice(2), v);
+    else if (x.startsWith("aria-") || x === "role") n.setAttribute(x, v);
     else n[x] = v;
   }
   n.append(...k);
@@ -23,18 +24,32 @@ function home(msg) {
   app.replaceChildren(
     el(
       "p",
-      { class: "mute" },
-      "Drop a CSV to see a cleanup plan and exactly which cells it would change. Nothing changes until you apply it, and your file stays in this browser.",
+      { class: "lede" },
+      "Drop in a CSV to get a row-by-row preview. Nothing changes until you approve the plan.",
     ),
     el(
       "div",
       { id: "drop" },
-      el("p", {}, "Drag a .csv file here"),
-      msg ? el("p", { class: "err" }, msg) : "",
       el(
         "div",
-        { class: "row" },
-        el("button", { onclick: () => $("#file").click() }, "Choose file"),
+        { class: "drop-copy" },
+        el("div", { class: "file-mark", "aria-hidden": "true" }, "CSV"),
+        el(
+          "div",
+          {},
+          el("h2", {}, "Bring in a file"),
+          el("p", {}, "Drop a .csv here, or choose one from your device."),
+        ),
+      ),
+      msg ? el("p", { class: "err", role: "alert" }, msg) : "",
+      el(
+        "div",
+        { class: "drop-actions" },
+        el(
+          "button",
+          { class: "primary", onclick: () => $("#file").click() },
+          "Choose a CSV",
+        ),
         el(
           "button",
           {
@@ -172,16 +187,16 @@ function render() {
   const bad = R.rej.filter((r) => r[1].startsWith("wrong")).length;
   app.replaceChildren(
     el(
-      "div",
-      { class: "meta mono mute" },
-      el("span", {}, S.fname),
+      "section",
+      { class: "file-strip mono", "aria-label": "File details" },
+      el("span", { class: "filename" }, S.fname),
       el("span", {}, `${fmt(S.rows.length)} rows × ${H.length} columns`),
       el(
         "span",
         {},
         `${S.enc}, delimiter ${S.delim === "\t" ? "tab" : S.delim}`,
       ),
-      el("span", {}, `sha256 ${S.hash}`),
+      el("span", {}, `SHA-256 ${S.hash}`),
     ),
     el(
       "div",
@@ -227,7 +242,7 @@ function render() {
     ),
     el(
       "p",
-      { class: "mute", style: "margin-top:10px" },
+      { class: "preview-note" },
       R.changedRows > R.view.length
         ? `Showing the first ${R.view.length} of ${fmt(R.changedRows)} changed rows. Red is removed, green is added.`
         : "Red is removed, green is added.",
@@ -238,8 +253,9 @@ function render() {
   bar.firstElementChild.replaceChildren(
     el(
       "span",
-      {},
-      `${fmt(R.cells)} cells changed in ${fmt(R.changedRows)} rows · ${fmt(R.rej.length)} rows set aside`,
+      { class: "bar-summary" },
+      el("strong", {}, `${fmt(R.cells)} cells changed`),
+      ` in ${fmt(R.changedRows)} rows; ${fmt(R.rej.length)} rows set aside`,
     ),
     el(
       "button",
@@ -282,70 +298,80 @@ function finish() {
   $("#bar").hidden = true;
   $("#app").replaceChildren(
     el(
-      "p",
-      {},
-      `Cleanup applied: ${fmt(R.out.length)} rows kept, ${fmt(R.cells)} cells changed, ${fmt(R.rej.length)} rows set aside.`,
-    ),
-    el(
-      "p",
-      { class: "mute mono" },
-      `Source ${S.fname} · sha256 ${S.hash}. The original file was not modified.`,
-    ),
-    el(
-      "div",
-      { class: "dl" },
+      "section",
+      { class: "result" },
+      el("h2", {}, "Your cleanup is ready"),
       el(
-        "button",
-        {
-          onclick: () => save(base + "-clean.csv", csv([S.H, ...R.out], true)),
-        },
-        "Download cleaned CSV",
+        "p",
+        { class: "result-summary" },
+        `${fmt(R.out.length)} rows kept, ${fmt(R.cells)} cells changed, ${fmt(R.rej.length)} rows set aside.`,
       ),
       el(
-        "button",
-        {
-          class: "ghost",
-          disabled: !R.rej.length,
-          onclick: () =>
-            save(
-              base + "-rejected.csv",
-              csv(
-                [
+        "p",
+        { class: "mute" },
+        "The original file was not modified. Save the cleaned file, rejected rows, or a full change log below.",
+      ),
+      el(
+        "p",
+        { class: "mute mono result-source" },
+        `Source ${S.fname} · SHA-256 ${S.hash}`,
+      ),
+      el(
+        "div",
+        { class: "dl" },
+        el(
+          "button",
+          {
+            onclick: () => save(base + "-clean.csv", csv([S.H, ...R.out], true)),
+          },
+          "Download cleaned CSV",
+        ),
+        el(
+          "button",
+          {
+            class: "ghost",
+            disabled: !R.rej.length,
+            onclick: () =>
+              save(
+                base + "-rejected.csv",
+                csv(
                   [
-                    "record",
-                    "reason",
-                    ...S.H.map((_, i) => "original_" + (i + 1)),
+                    [
+                      "record",
+                      "reason",
+                      ...S.H.map((_, i) => "original_" + (i + 1)),
+                    ],
+                    ...R.rej,
                   ],
-                  ...R.rej,
-                ],
-                true,
+                  true,
+                ),
               ),
-            ),
-        },
-        "Download rejected rows",
+          },
+          "Download rejected rows",
+        ),
+        el(
+          "button",
+          {
+            class: "ghost",
+            disabled: !R.audit.length,
+            onclick: () =>
+              save(
+                base + "-audit.csv",
+                csv(
+                  [["record", "column", "step", "before", "after"], ...R.audit],
+                  true,
+                ),
+              ),
+          },
+          "Download change log",
+        ),
       ),
+      el("div", { id: "note", class: "mute", role: "status", "aria-live": "polite" }),
       el(
         "button",
-        {
-          class: "ghost",
-          disabled: !R.audit.length,
-          onclick: () =>
-            save(
-              base + "-audit.csv",
-              csv(
-                [["record", "column", "step", "before", "after"], ...R.audit],
-                true,
-              ),
-            ),
-        },
-        "Download change log",
+        { class: "ghost restart", onclick: () => home() },
+        "Clean another file",
       ),
-    ),
-    el("div", { id: "note", class: "mute" }),
-    el(
-      "button",
-      { class: "ghost", onclick: () => home() },
-      "Clean another file",
     ),
   );
 }
