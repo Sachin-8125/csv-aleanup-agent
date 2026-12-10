@@ -4,7 +4,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>CSV cleanup</title>
+  <meta name="theme-color" content="#e9eff1">
+  <meta name="description" content="Review a clear cleanup plan for your CSV before applying any changes.">
+  <title>CSV cleanup — review every change</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet"
     href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&family=Spline+Sans+Mono:wght@400;500&display=swap">
@@ -12,11 +14,27 @@
 </head>
 
 <body>
+  <header class="site-header">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">C/</span>
+      <span>
+        <span class="brand-name">CSV cleanup</span>
+        <span class="brand-note">A careful data workbench</span>
+      </span>
+    </div>
+    <div class="privacy-note">
+      <span class="privacy-dot" aria-hidden="true"></span>
+      Files stay in this browser
+    </div>
+  </header>
   <main>
-    <h1>CSV cleanup</h1>
+    <div class="home-intro">
+      <h1>See every change before it happens.</h1>
+      <p class="lede">A clearer, safer way to clean the rows you rely on.</p>
+    </div>
     <div id="app"></div>
   </main>
-  <div id="bar" hidden>
+  <div id="bar" role="region" aria-label="Cleanup approval" hidden>
     <div></div>
   </div>
   <script src="engine.js"></script>
